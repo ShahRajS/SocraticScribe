@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SocraticScribe - Autonomous Socratic AI Tutor</title>
+    <meta name="description" content="An autonomous voice and text Socratic STEM tutor powered by Google ADK and MongoDB Atlas.">
+    <!-- Google Fonts for Playfair Display and Plus Jakarta Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-gradient: linear-gradient(135deg, #f3f0fc 0%, #e5deff 50%, #d8cdff 100%);
+            --panel-bg: rgba(255, 255, 255, 0.7);
+            --border-color: rgba(216, 205, 255, 0.5);
+            --primary-color: #6366f1;
+            --primary-hover: #4f46e5;
+            --text-main: #1e1b4b;
+            --text-muted: #4f46e5;
+            --bubble-student: linear-gradient(135deg, #818cf8 0%, #6366f1 100%);
+            --bubble-tutor: rgba(255, 255, 255, 0.9);
+            --font-headings: 'Playfair Display', serif;
+            --font-body: 'Plus Jakarta Sans', sans-serif;
+            --shadow-subtle: 0 10px 30px -10px rgba(99, 102, 241, 0.15);
+            --shadow-focus: 0 0 0 4px rgba(99, 102, 241, 0.2);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: var(--font-body);
+            background: var(--bg-gradient);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            overflow-x: hidden;
+        }
+
+        .app-container {
+            width: 100%;
+            max-width: 1000px;
+            height: 90vh;
+            background: var(--panel-bg);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--border-color);
+            border-radius: 24px;
+            box-shadow: var(--shadow-subtle);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Top Header Navigation */
+        header {
+            padding: 20px 30px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.4);
+        }
+
+        .logo-area h1 {
+            font-family: var(--font-headings);
+            font-size: 1.8rem;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+            background: linear-gradient(135deg, #4f46e5 0%, #818cf8 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .logo-area p {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            font-weight: 500;
+            margin-top: 2px;
+        }
+
+        /* Settings Bar */
+        .settings-bar {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .input-group label {
+            font-size: 0.7rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #6b7280;
+        }
+
+        .settings-bar input {
+            padding: 8px 12px;
+            border-radius: 10px;
+            border: 1px solid var(--border-color);
+            background: rgba(255, 255, 255, 0.9);
+            font-family: var(--font-body);
+            font-size: 0.85rem;
+            color: var(--text-main);
+            width: 140px;
+            transition: all 0.2s ease;
+        }
+
+        .settings-bar input:focus {
+            outline: none;
+            border-color: var(--primary-color);
+            box-shadow: var(--shadow-focus);
+        }
+
+        /* Chat Messages Area */
+        .chat-area {
+            flex: 1;
+            padding: 30px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            background: rgba(255, 255, 255, 0.25);
+            scroll-behavior: smooth;
+        }
+
+        /* Chat bubbles */
+        .message-bubble {
+            max-width: 75%;
+            padding: 16px 20px;
+            border-radius: 20px;
+            font-size: 0.95rem;
+            line-height: 1.5;
+            box-shadow: 0 4px 15px rgba(99, 102, 241, 0.05);
+            position: relative;
+            animation: fadeInBubble 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        @keyframes fadeInBubble {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .message-bubble.student {
+            align-self: flex-end;
+            background: var(--bubble-student);
+            color: white;
+            border-bottom-right-radius: 4px;
+        }
+
+        .message-bubble.tutor {
+            align-self: flex-start;
+            background: var(--bubble-tutor);
+            color: var(--text-main);
+            border-bottom-left-radius: 4px;
+            border: 1px solid var(--border-color);
+        }
+
+        .bubble-meta {
+            font-size: 0.75rem;
+            margin-bottom: 6px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+        }
+
+        .student .bubble-meta {
+            color: rgba(255, 255, 255, 0.8);
+            text-align: right;
+        }
+
+        .tutor .bubble-meta {
+            color: var(--primary-color);
+        }
+
+        /* Input Form Area */
+        .input-area {
+            padding: 20px 30px 30px 30px;
+            border-top: 1px solid var(--border-color);
+            background: rgba(255, 255, 255, 0.5);
+        }
+
+        .input-form {
+            display: flex;
+            gap: 15px;
+            position: relative;
+        }
+
+        .input-form textarea {
+            flex: 1;
+            padding: 16px 20px;
+            border-radius: 16px;
+            border: 1px solid var(--border-color);
+            background: white;
+            font-family: var(--font-body);
+            font-size: 0.95rem;
+            color: var(--text-main);
+            resize: none;
+            height: 56px;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 10px rgba(99, 102, 241, 0.02);
+        }
+
+        .input-form textarea:focus {
+            outline: none;
+            border-color: var(--primary-color);
+            box-shadow: var(--shadow-focus);
+        }
+
+        .send-btn {
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 0 24px;
+            border-radius: 16px;
+            font-family: var(--font-body);
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+        }
+
+        .send-btn:hover {
+            background: var(--primary-hover);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(99, 102, 241, 0.4);
+        }
+
+        .send-btn:active {
+            transform: translateY(0);
+        }
+
+        /* Typing indicator */
+        .typing-indicator {
+            align-self: flex-start;
+            background: var(--bubble-tutor);
+            border: 1px solid var(--border-color);
+            padding: 12px 18px;
+            border-radius: 20px;
+            border-bottom-left-radius: 4px;
+            display: none;
+            gap: 6px;
+            align-items: center;
+        }
+
+        .dot {
+            width: 8px;
+            height: 8px;
+            background: var(--primary-color);
+            border-radius: 50%;
+            animation: bounce 1.4s infinite ease-in-out both;
+        }
+
+        .dot:nth-child(1) { animation-delay: -0.32s; }
+        .dot:nth-child(2) { animation-delay: -0.16s; }
+
+        @keyframes bounce {
+            0%, 80%, 100% { transform: scale(0); }
+            40% { transform: scale(1.0); }
+        }
+
+        /* Welcome Message Panel */
+        .welcome-panel {
+            text-align: center;
+            margin: auto;
+            max-width: 500px;
+            padding: 20px;
+        }
+
+        .welcome-panel h2 {
+            font-family: var(--font-headings);
+            font-size: 2.2rem;
+            margin-bottom: 12px;
+            color: var(--text-main);
+        }
+
+        .welcome-panel p {
+            color: #4b5563;
+            font-size: 0.95rem;
+            line-height: 1.6;
+            margin-bottom: 24px;
+        }
+
+        .welcome-suggestions {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .suggestion-card {
+            background: white;
+            border: 1px solid var(--border-color);
+            padding: 14px 20px;
+            border-radius: 12px;
+            cursor: pointer;
+            text-align: left;
+            transition: all 0.2s ease;
+            font-size: 0.9rem;
+            font-weight: 500;
+        }
+
+        .suggestion-card:hover {
+            border-color: var(--primary-color);
+            transform: translateX(5px);
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.05);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        <!-- Top header bar -->
+        <header>
+            <div class="logo-area">
+                <h1 id="main-heading">SocraticScribe</h1>
+                <p>Autonomous Socratic STEM Tutor</p>
+            </div>
+            
+            <div class="settings-bar">
+                <div class="input-group">
+                    <label for="student-id-input">Student ID</label>
+                    <input type="text" id="student-id-input" value="student_123" placeholder="student_123">
+                </div>
+                <div class="input-group">
+                    <label for="session-id-input">Session ID</label>
+                    <input type="text" id="session-id-input" value="session_web_01" placeholder="session_web_01">
+                </div>
+            </div>
+        </header>
+
+        <!-- Message logs -->
+        <div class="chat-area" id="chat-box">
+            <div class="welcome-panel" id="welcome-message">
+                <h2>Begin Tutoring</h2>
+                <p>Welcome! SocraticScribe guides you to core STEM concepts using targeted, probing Socratic questions. We remember your misconceptions and strategy scores continuously in MongoDB Atlas.</p>
+                <div class="welcome-suggestions">
+                    <div class="suggestion-card" onclick="sendSuggestion('I think derivative of x^2 is just the slope between any two points.')">
+                        📐 Confusing derivatives with average rates of change
+                    </div>
+                    <div class="suggestion-card" onclick="sendSuggestion('Is velocity just another word for speed?')">
+                        ⚡ Confusing velocity with speed (vector vs scalar)
+                    </div>
+                    <div class="suggestion-card" onclick="sendSuggestion('Why does a heavy object fall at the same speed as a light object?')">
+                        🌍 Gravity and terminal velocity
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Dynamic messages are appended here -->
+            
+            <!-- Typing Indicator -->
+            <div class="typing-indicator" id="loading-indicator">
+                <div class="dot"></div>
+                <div class="dot"></div>
+                <div class="dot"></div>
+            </div>
+        </div>
+
+        <!-- Chat controls -->
+        <div class="input-area">
+            <form class="input-form" id="chat-form" onsubmit="handleSend(event)">
+                <textarea id="msg-input" placeholder="Ask a question or explain your reasoning..." required></textarea>
+                <button type="submit" class="send-btn" id="send-button">Send</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const chatBox = document.getElementById('chat-box');
+        const chatForm = document.getElementById('chat-form');
+        const msgInput = document.getElementById('msg-input');
+        const welcomeMessage = document.getElementById('welcome-message');
+        const loadingIndicator = document.getElementById('loading-indicator');
+        const studentIdInput = document.getElementById('student-id-input');
+        const sessionIdInput = document.getElementById('session-id-input');
+
+        // Handle text area enter key to submit without adding a new line
+        msgInput.addEventListener('keydown', function(event) {
+            if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault();
+                chatForm.requestSubmit();
+            }
+        });
+
+        function sendSuggestion(text) {
+            msgInput.value = text;
+            chatForm.requestSubmit();
+        }
+
+        async function handleSend(event) {
+            event.preventDefault();
+            const text = msgInput.value.trim();
+            if (!text) return;
+            
+            // Remove welcome panel once active chat starts
+            if (welcomeMessage) {
+                welcomeMessage.style.display = 'none';
+            }
+
+            // Append student message bubble
+            appendBubble(text, 'student', 'Student');
+            msgInput.value = '';
+            
+            // Show typing indicator
+            loadingIndicator.style.display = 'flex';
+            scrollToBottom();
+            
+            // Call FastAPI endpoint
+            try {
+                const response = await fetch('/v1/voice/step', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        student_id: studentIdInput.value.trim() || 'student_123',
+                        session_id: sessionIdInput.value.trim() || 'session_web_01',
+                        utterance: text
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error(`Server returned status: ${response.status}`);
+                }
+
+                const data = await response.json();
+                
+                // Hide typing indicator
+                loadingIndicator.style.display = 'none';
+                
+                // Append tutor response bubble
+                appendBubble(data.result, 'tutor', 'Socratic Tutor');
+                
+            } catch (error) {
+                console.error(error);
+                loadingIndicator.style.display = 'none';
+                appendBubble(`Error connecting to tutor: ${error.message}. Make sure your FastAPI backend is running!`, 'tutor', 'System');
+            }
+            
+            scrollToBottom();
+        }
+
+        function appendBubble(text, sender, meta) {
+            const bubble = document.createElement('div');
+            bubble.classList.add('message-bubble', sender);
+            
+            const metaDiv = document.createElement('div');
+            metaDiv.classList.add('bubble-meta');
+            metaDiv.textContent = meta;
+            
+            const textDiv = document.createElement('div');
+            // Support simple line breaks
+            textDiv.innerHTML = text.replace(/\n/g, '<br>');
+            
+            bubble.appendChild(metaDiv);
+            bubble.appendChild(textDiv);
+            
+            // Insert before typing indicator
+            chatBox.insertBefore(bubble, loadingIndicator);
+        }
+
+        function scrollToBottom() {
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+    </script>
+</body>
+</html>
